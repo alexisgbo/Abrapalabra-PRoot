@@ -1,0 +1,40 @@
+name: Build Abrapalabra PRoot (execmod)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-proot-arm64:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Descargar el proyecto
+        uses: actions/checkout@v4
+
+      - name: Preparar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar NDK 29 en paralelo
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;29.0.14206865"
+
+      - name: Instalar herramientas Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git curl python3 zip
+
+      - name: Compilar PRoot ARM64 con parche execmod
+        run: |
+          chmod +x tools/build-droidnative-proot.sh
+          ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865" bash tools/build-droidnative-proot.sh "$GITHUB_WORKSPACE"
+
+      - name: Publicar binarios PRoot
+        uses: actions/upload-artifact@v4
+        with:
+          name: proot-arm64-v8a
+          path: dist/proot-arm64-v8a.zip
+          if-no-files-found: error
+          retention-days: 14
