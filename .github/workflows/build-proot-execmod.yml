@@ -68,6 +68,7 @@ jobs:
           echo "NDK 29 instalado correctamente"
 
 
+     
       - name: Instalar herramientas Linux
         run: |
           sudo apt-get update
@@ -75,16 +76,48 @@ jobs:
             build-essential \
             git \
             curl \
+            patch \
             python3 \
+            libexpat1-dev \
+            xz-utils \
+            pkg-config \
+            meson \
+            ninja-build \
             zip
 
-      - name: Compilar PRoot ARM64
+      - name: Obtener código oficial DroidNative
+        run: |
+          git clone --depth 1 \
+            https://github.com/DroidNative/DroidNativeApp.git \
+            upstream-droidnative
+
+      - name: Compilar PRoot ARM64 con constructor oficial
         shell: bash
         run: |
-          chmod +x tools/build-droidnative-proot.sh
+          set -euo pipefail
+
+          cd upstream-droidnative
 
           ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865" \
-          bash tools/build-droidnative-proot.sh "$GITHUB_WORKSPACE"
+            bash native-host/build.sh arm64-v8a
+
+          test -s app/src/main/jniLibs/arm64-v8a/libproot.so
+          test -s app/src/main/jniLibs/arm64-v8a/libproot-loader.so
+
+          mkdir -p "$GITHUB_WORKSPACE/dist/jniLibs/arm64-v8a"
+
+          cp app/src/main/jniLibs/arm64-v8a/libproot.so \
+            "$GITHUB_WORKSPACE/dist/jniLibs/arm64-v8a/"
+
+          cp app/src/main/jniLibs/arm64-v8a/libproot-loader.so \
+            "$GITHUB_WORKSPACE/dist/jniLibs/arm64-v8a/"
+
+          cd "$GITHUB_WORKSPACE/dist"
+
+          zip -qr proot-arm64-v8a.zip jniLibs
+
+          echo "PRoot ARM64 compilado y empaquetado correctamente"
+
 
       - name: Publicar binarios PRoot
         uses: actions/upload-artifact@v4
