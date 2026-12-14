@@ -37,18 +37,36 @@ jobs:
           echo "Android SDK encontrado: $SDK"
           echo "SDK Manager: $SDKMANAGER"
 
+
+      
       - name: Aceptar licencias e instalar NDK 29
         shell: bash
         run: |
           set -euo pipefail
 
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          python3 - "$SDKMANAGER" <<'PY'
+          import subprocess
+          import sys
 
-          "$SDKMANAGER" --install "ndk;29.0.14206865"
+          sdkmanager = sys.argv[1]
+
+          result = subprocess.run(
+              [sdkmanager, "--licenses"],
+              input="y\n" * 100,
+              text=True,
+              stdout=subprocess.DEVNULL
+          )
+
+          if result.returncode != 0:
+              raise SystemExit(result.returncode)
+          PY
+
+          "$SDKMANAGER" "ndk;29.0.14206865"
 
           test -d "$ANDROID_HOME/ndk/29.0.14206865"
 
           echo "NDK 29 instalado correctamente"
+
 
       - name: Instalar herramientas Linux
         run: |
