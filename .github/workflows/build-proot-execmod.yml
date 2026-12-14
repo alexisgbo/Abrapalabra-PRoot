@@ -1,3 +1,4 @@
+
 name: Build Abrapalabra PRoot (execmod)
 
 on:
@@ -9,27 +10,63 @@ permissions:
 jobs:
   build-proot-arm64:
     runs-on: ubuntu-24.04
+
     steps:
-      - name: Descargar el proyecto
+      - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Preparar Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar NDK 29 en paralelo
+      - name: Detectar Android SDK
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "ndk;29.0.14206865"
+          set -euo pipefail
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+
+          SDKMANAGER="$(find "$SDK/cmdline-tools" \
+            -type f -name sdkmanager | sort -V | tail -n 1)"
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: No se encontró sdkmanager"
+            exit 1
+          fi
+
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+
+          echo "Android SDK encontrado: $SDK"
+          echo "SDK Manager: $SDKMANAGER"
+
+      - name: Aceptar licencias e instalar NDK 29
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          yes | "$SDKMANAGER" --licenses >/dev/null
+
+          "$SDKMANAGER" --install "ndk;29.0.14206865"
+
+          test -d "$ANDROID_HOME/ndk/29.0.14206865"
+
+          echo "NDK 29 instalado correctamente"
 
       - name: Instalar herramientas Linux
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git curl python3 zip
+          sudo apt-get install -y \
+            build-essential \
+            git \
+            curl \
+            python3 \
+            zip
 
-      - name: Compilar PRoot ARM64 con parche execmod
+      - name: Compilar PRoot ARM64
+        shell: bash
         run: |
           chmod +x tools/build-droidnative-proot.sh
-          ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865" bash tools/build-droidnative-proot.sh "$GITHUB_WORKSPACE"
+
+          ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865" \
+          bash tools/build-droidnative-proot.sh "$GITHUB_WORKSPACE"
 
       - name: Publicar binarios PRoot
         uses: actions/upload-artifact@v4
